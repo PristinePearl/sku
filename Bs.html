@@ -135,9 +135,9 @@
                 <div class="flex items-center gap-4">
                     <h3 class="font-bold text-slate-700">Stock Inventory Matrix</h3>
                     <div class="hidden sm:flex gap-2">
-                        <span class="px-2 py-0.5 rounded-md bg-red-100 text-red-700 text-[10px] font-bold border border-red-200 uppercase">Expired</span>
-                        <span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-700 text-[10px] font-bold border border-amber-200 uppercase">Short (≤6m)</span>
-                        <span class="px-2 py-0.5 rounded-md bg-sky-100 text-sky-700 text-[10px] font-bold border border-sky-200 uppercase">Long (>6m)</span>
+                        <span class="px-2 py-0.5 rounded-md bg-red-100 text-red-700 text-[10px] font-bold border border-red-200 uppercase">Expired (≤1m)</span>
+                        <span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-700 text-[10px] font-bold border border-amber-200 uppercase">Short (2-7m)</span>
+                        <span class="px-2 py-0.5 rounded-md bg-sky-100 text-sky-700 text-[10px] font-bold border border-sky-200 uppercase">Long (8m+)</span>
                     </div>
                 </div>
                 <button id="exportXlsx" class="text-xs font-bold text-primary-600 hover:text-primary-700 flex items-center gap-1 group">
@@ -179,9 +179,9 @@
             </h4>
             <div class="grid grid-cols-1 gap-2">
                 <button id="filterAll" class="w-full text-left px-4 py-2 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 transition-colors">Show All</button>
-                <button id="filterExpired" class="w-full text-left px-4 py-2 rounded-lg bg-red-50 text-red-700 text-xs font-bold hover:bg-red-100 transition-colors">Expired Only</button>
-                <button id="filterShort" class="w-full text-left px-4 py-2 rounded-lg bg-amber-50 text-amber-700 text-xs font-bold hover:bg-amber-100 transition-colors">Short Expiry (≤6m)</button>
-                <button id="filterLong" class="w-full text-left px-4 py-2 rounded-lg bg-sky-50 text-sky-700 text-xs font-bold hover:bg-sky-100 transition-colors">Long Expiry (>6m)</button>
+                <button id="filterExpired" class="w-full text-left px-4 py-2 rounded-lg bg-red-50 text-red-700 text-xs font-bold hover:bg-red-100 transition-colors">Expired Only (≤1m)</button>
+                <button id="filterShort" class="w-full text-left px-4 py-2 rounded-lg bg-amber-50 text-amber-700 text-xs font-bold hover:bg-amber-100 transition-colors">Short Expiry (2-7m)</button>
+                <button id="filterLong" class="w-full text-left px-4 py-2 rounded-lg bg-sky-50 text-sky-700 text-xs font-bold hover:bg-sky-100 transition-colors">Long Expiry (8m+)</button>
             </div>
         </div>
 
@@ -361,16 +361,19 @@ function classify() {
       (exp.year() - report.year()) * 12 +
       (exp.month() - report.month());
 
-    if (monthDiff <= 0) {
-      // Current month OR past months
+    if (monthDiff <= 1) {
+      // Past months + current month + next month  => Expired
+      // e.g. report month Dec: ... Nov, Dec, Jan
       r.expiry_type = 'Expired';
     }
-    else if (monthDiff <= 6) {
-      // Next 1 to 6 months
+    else if (monthDiff <= 7) {
+      // 2nd to 7th month ahead => Short
+      // e.g. report month Dec: Feb to Jul
       r.expiry_type = 'Short';
     }
     else {
-      // Beyond 6 months
+      // 8th month ahead onwards => Long
+      // e.g. report month Dec: Aug onwards
       r.expiry_type = 'Long';
     }
   });
