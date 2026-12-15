@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock Requirement</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg:#eef2f1; --surface:#ffffff; --ink:#18211f; --muted:#62706b; --line:#e1e7e4; --line2:#cdd7d3;
+    --accent:#0f6b57; --accent-d:#0a5645; --accent-ink:#ffffff; --accent-soft:#e3f2ed;
+    --warn:#a65a00; --warn-soft:#fdf1de; --danger:#b3261e; --danger-soft:#fdecea;
+    --shadow:0 1px 2px rgba(16,40,34,.06),0 6px 18px rgba(16,40,34,.05);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+  svg{flex:none}
+
+  /* ---------- header ---------- */
+  .topbar{background:linear-gradient(120deg,#0a3f35 0%,#0f6b57 100%);color:#fff;padding:0 32px;position:sticky;top:0;z-index:20;box-shadow:0 2px 10px rgba(10,63,53,.25)}
+  .head{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;min-height:64px}
+  .brand{display:flex;align-items:center;gap:12px;padding:10px 0}
+  .logo{width:38px;height:38px;border-radius:10px;background:rgba(255,255,255,.16);display:grid;place-items:center}
+  h1{font-size:19px;margin:0;font-weight:700;letter-spacing:-.01em;line-height:1.2}
+  .sub{margin:0;font-size:12.5px;color:rgba(255,255,255,.72)}
+  .tabs{display:flex;gap:6px;padding:10px 0}
+  .tabs button{border:0;border-radius:8px;background:transparent;color:rgba(255,255,255,.78);padding:8px 16px;font-weight:600;font-size:14px}
+  .tabs button:hover{background:rgba(255,255,255,.12);color:#fff}
+  .tabs button.on{background:#fff;color:var(--accent)}
+  .page{width:100%;max-width:1900px;margin:0 auto;padding:22px 32px 56px}
+  @media (max-width:700px){.topbar,.page{padding-left:14px;padding-right:14px}.sub{display:none}}
+
+  /* ---------- panels ---------- */
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:18px;box-shadow:var(--shadow)}
+  .panel h2{font-size:16px;margin:0;font-weight:700;letter-spacing:-.005em}
+  .ph{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .ph .grow{flex:1;min-width:160px}
+  .ph p{margin:2px 0 0;color:var(--muted);font-size:13px}
+  .cnt{color:var(--muted);font-weight:400;font-size:13px;margin-left:6px}
+  @media (min-width:1100px){
+    #tab-manage:not([hidden]){display:grid;grid-template-columns:minmax(360px,430px) minmax(0,1fr);gap:18px;align-items:start}
+    #tab-manage>.panel{margin-bottom:0}
+  }
+
+  /* ---------- controls ---------- */
+  button{font:inherit;border-radius:8px;border:1px solid var(--line2);background:#fff;color:var(--ink);padding:8px 14px;cursor:pointer;transition:background .15s,border-color .15s,box-shadow .15s;display:inline-flex;align-items:center;gap:6px;justify-content:center}
+  button:hover{background:#f1f5f3}
+  button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+  button.primary:hover{background:var(--accent-d)}
+  button.danger{color:var(--danger);border-color:#ebc3bf}
+  button.danger:hover{background:var(--danger-soft)}
+  button.sm{padding:4px 10px;font-size:13px}
+  button:disabled{opacity:.5;cursor:not-allowed}
+
+  input[type=text],input[type=number],input[type=search],input[type=date],select{font:inherit;padding:8px 10px;border:1px solid var(--line2);border-radius:8px;width:100%;background:#fff;color:var(--ink)}
+  input:focus,select:focus{border-color:var(--accent)}
+  select.sel{width:auto;padding-right:28px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .grow{flex:1}
+  .search{position:relative;min-width:220px}
+  .search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+  .search input{padding-left:34px}
+  label.opt{display:flex;gap:10px;align-items:flex-start;margin:8px 0;cursor:pointer;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+  label.opt:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+  label.opt input{margin-top:3px;accent-color:var(--accent)}
+  label.opt small{display:block;color:var(--muted)}
+
+  .drop{border:2px dashed #b4c4be;border-radius:12px;padding:26px 18px;text-align:center;cursor:pointer;transition:.15s;background:#f9fbfa}
+  .drop:hover,.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+  .drop svg{color:var(--accent);margin-bottom:6px}
+  .drop b{display:block;font-size:14.5px}
+  .drop span{color:var(--muted);font-size:12.5px}
+
+  .stats{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+  .chip{font-size:12.5px;padding:3px 11px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font-weight:600}
+  .chip.warn{background:var(--warn-soft);color:var(--warn)}
+
+  /* filters (stock check) */
+  .filters{display:flex;gap:16px 22px;flex-wrap:wrap;align-items:flex-end;padding:14px 16px;background:#f7faf9;border:1px solid var(--line);border-radius:12px;margin-bottom:14px}
+  .filters .f{display:flex;flex-direction:column;gap:4px}
+  .filters .f>label{font-size:12px;font-weight:600;color:var(--muted)}
+  .filters input[type=date]{width:auto}
+  .suf{display:flex;align-items:center;gap:6px}
+  .suf input{width:72px}
+  .suf span{color:var(--muted)}
+  .toggles{flex-direction:row!important;gap:18px!important;align-items:center;padding-bottom:7px}
+  .sw{display:flex;gap:7px;align-items:center;cursor:pointer;font-size:13.5px}
+  .sw input{accent-color:var(--accent);width:16px;height:16px}
+
+  .stamp{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--accent-soft);border:1px solid #bddbd0;border-radius:10px;padding:10px 16px;margin-bottom:14px}
+  .stamp b{font-size:16px;color:var(--accent)}
+  .stamp span{color:var(--muted);font-size:13px}
+  .stamp.warn{background:var(--warn-soft);border-color:#ecd2a6}
+  .stamp.warn b{color:var(--warn)}
+
+  /* KPI cards */
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+  .card{border:1px solid var(--line);border-top:3px solid var(--line2);border-radius:10px;padding:10px 14px 12px;background:#fff}
+  .card small{color:var(--muted);display:block;font-size:12px;font-weight:600}
+  .card b{display:block;font-size:26px;line-height:1.25;font-variant-numeric:tabular-nums}
+  .card.below{border-top-color:#e08a00} .card.below b{color:var(--danger)}
+  .card.above{border-top-color:var(--accent)} .card.above b{color:var(--accent)}
+  .card.crit{background:#fff6f5;border-color:#f0cbc7;border-top-color:var(--danger)} .card.crit b{color:var(--danger)}
+
+  /* ---------- tables ---------- */
+  .tablewrap{overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff}
+  .scrollbox{max-height:max(420px,calc(100vh - 150px))}
+  .scrollbox.tall{max-height:calc(100vh - 230px);min-height:320px}
+  .pv{max-height:260px;overflow:auto}
+  table{width:100%;border-collapse:separate;border-spacing:0;background:#fff}
+  th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
+  th{background:#f4f7f6;font-weight:700;font-size:11.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);position:sticky;top:0;z-index:2;border-bottom:1px solid var(--line2)}
+  tbody tr{background:#fff}
+  tbody tr:hover{background:#f4f9f7}
+  tbody tr:last-child td{border-bottom:0}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  td.act,th.act{width:270px;text-align:right;white-space:nowrap}
+  tr.editing{background:#f2faf6!important}
+  tr.bad{background:var(--danger-soft)}
+  .empty{padding:36px;text-align:center;color:var(--muted)}
+  td.wrap{white-space:normal;min-width:130px}
+
+  /* stock-check table */
+  table.wide{min-width:1500px}
+  table.wide th,table.wide td{white-space:nowrap}
+  table.wide td.wrap{white-space:normal;min-width:150px;font-size:13px}
+  table.wide th.num{white-space:normal;min-width:78px}
+  table.wide .c1{position:sticky;left:0;width:110px;min-width:110px;max-width:110px;z-index:1;background:inherit}
+  table.wide .cd{position:sticky;left:110px;width:120px;min-width:120px;max-width:120px;white-space:normal;z-index:1;background:inherit}
+  table.wide .c2{position:sticky;left:230px;min-width:220px;white-space:normal;z-index:1;background:inherit;box-shadow:1px 0 0 var(--line)}
+  table.wide thead th.c1,table.wide thead th.cd,table.wide thead th.c2{z-index:4;background:#f4f7f6}
+  table.wide tr.g1 th{top:0;height:34px;text-align:center;background:#eaf3f0;color:var(--accent);border-bottom:1px solid var(--line2);border-left:1px solid #fff}
+  table.wide tr.g2 th{top:34px}
+  table.wide .gs{border-left:1px solid var(--line)}
+  @media (max-width:700px){table.wide .cd,table.wide .c2{position:static}table.wide thead th.cd,table.wide thead th.c2{position:sticky}}
+  th.help{cursor:help}
+  td.tot,th.tot{font-weight:700}
+  td.tot{background:#f8fbfa}
+  td.neg{color:var(--danger);font-weight:600}
+  td.pos{color:var(--accent);font-weight:600}
+  tr.crit{background:#fdeceb}
+  tr.crit:hover{background:#fbe2e0}
+  tr.crit td.c1{box-shadow:inset 4px 0 0 var(--danger)}
+  tr.crit td.tot{background:transparent}
+
+  .mq{display:inline-flex;flex-direction:column;align-items:flex-end;gap:3px}
+  .mqv{font-weight:700}
+  .mq .bar{display:block;width:72px;height:5px;border-radius:4px;background:#e4eae8;overflow:hidden}
+  .mq .bar u{display:block;height:100%;border-radius:4px;background:var(--accent)}
+  .mq.ok .mqv{color:var(--accent)}
+  .mq.low .mqv{color:var(--warn)} .mq.low .bar u{background:#e08a00}
+  .mq.crit .mqv{color:var(--danger)} .mq.crit .bar u{background:var(--danger)}
+
+  .tag{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:600}
+  .tag.wdtag{background:#eceeed;color:var(--muted);margin-left:8px;text-decoration:none}
+  tr.wd td{color:#8a948f;background:#f6f7f6}
+  tr.wd td:nth-child(2){text-decoration:line-through;text-decoration-color:#b9c2bd}
+  .note{color:var(--muted);font-size:12.5px;margin:12px 2px 0;line-height:1.6}
+
+  /* ---------- feedback ---------- */
+  #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1c2321;color:#fff;padding:11px 20px;border-radius:10px;opacity:0;pointer-events:none;transition:.25s;max-width:90vw;z-index:40;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+  #toast.show{opacity:1}
+  #toast.err{background:var(--danger)}
+  .busy{position:fixed;inset:0;background:rgba(238,242,241,.7);display:none;flex-direction:column;gap:12px;align-items:center;justify-content:center;z-index:30;font-weight:600;color:var(--accent)}
+  .busy.on{display:flex}
+  .spin{width:34px;height:34px;border-radius:50%;border:4px solid #bcd8cf;border-top-color:var(--accent);animation:sp .8s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}.spin{animation-duration:2s}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="head">
+    <div class="brand">
+      <span class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg></span>
+      <div>
+        <h1>Stock requirement</h1>
+        <p class="sub">Minimum stock levels, live stock check and pending POs. Saved to your Google Sheet.</p>
+      </div>
+    </div>
+    <nav class="tabs">
+      <button class="on" data-tab="manage">Min. requirement</button>
+      <button data-tab="check">Stock check</button>
+      <button data-tab="po">Pending PO</button>
+      <button data-tab="div">Divisions</button>
+    </nav>
+  </div>
+</header>
+
+<div class="page">
+  <div id="tab-manage">
+  <!-- IMPORT -->
+  <div class="panel">
+    <div class="ph"><div class="grow"><h2>Import from Excel</h2><p>Bulk-load minimum stock levels.</p></div></div>
+    <div class="drop" id="drop" tabindex="0">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>
+      <b>Drop an Excel or CSV file here, or click to choose</b>
+      <span>Columns needed: Item Code, Item Name, Min. Req</span>
+      <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="sm" id="tplBtn">Download template</button>
+    </div>
+
+    <div id="preview" hidden style="margin-top:14px">
+      <div class="stats" id="pvStats"></div>
+      <div class="tablewrap pv"><table><thead><tr><th>Item Code</th><th>Item Name</th><th class="num">Min. Req</th></tr></thead><tbody id="pvBody"></tbody></table></div>
+      <div style="margin-top:12px">
+        <label class="opt"><input type="radio" name="mode" value="merge" checked>
+          <span><b>Update existing and add new items</b><small>Matches on Item Code. Items not in the file stay as they are.</small></span></label>
+        <label class="opt"><input type="radio" name="mode" value="replace">
+          <span><b>Replace the whole list</b><small>Deletes all current items, then saves the file's items.</small></span></label>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="primary" id="importBtn">Import to sheet</button>
+        <button id="cancelImport">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIST -->
+  <div class="panel">
+    <div class="ph">
+      <h2 class="grow">Items <span id="count" class="cnt"></span></h2>
+      <select id="stFilter" class="sel" title="Which items to show">
+        <option value="active">Active items</option>
+        <option value="withdrawn">Withdrawn items</option>
+        <option value="all">All items</option>
+      </select>
+      <div class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="search" placeholder="Search code, name or division"></div>
+      <button id="addBtn" class="primary">+ Add item</button>
+      <button id="refreshBtn">Refresh</button>
+    </div>
+    <div class="tablewrap scrollbox tall">
+      <table>
+        <thead><tr><th style="width:150px">Item Code</th><th style="width:140px">Division</th><th>Item Name</th><th class="num">Min. Req</th><th class="act">Actions</th></tr></thead>
+        <tbody id="body"></tbody>
+      </table>
+      <div class="empty" id="empty" hidden>No items yet. Import an Excel file or add an item.</div>
+    </div>
+  </div>
+  </div><!-- /tab-manage -->
+
+  <div id="tab-check" hidden>
+    <div class="panel">
+      <div class="ph"><div class="grow"><h2>Total stock vs minimum requirement</h2><p>Current stock, how it compares with Min. Req, and what the open POs will add.</p></div></div>
+      <div class="filters">
+        <div class="f"><label for="ckDate">Stock as on</label><input type="date" id="ckDate"></div>
+        <div class="f"><label for="ckPct">Highlight at or below</label><div class="suf"><input type="number" id="ckPct" value="15" min="0" step="1"><span>% of Min. Req</span></div></div>
+        <div class="f"><label for="ckDiv">Division</label><select id="ckDiv" class="sel"><option value="">All divisions</option></select></div>
+        <div class="f"><label for="ckStatus">Show</label>
+          <select id="ckStatus" class="sel">
+            <option value="">All items</option>
+            <option value="critical">Highlighted (low MQ %) only</option>
+            <option value="eqcritical">Low EQ % (after PO) only</option>
+            <option value="below">Below min. req</option>
+            <option value="eqbelow">Still below after PO</option>
+            <option value="equal">Equal to min. req</option>
+            <option value="above">Above min. req</option>
+          </select></div>
+        <div class="f toggles">
+          <label class="sw"><input type="checkbox" id="ckShort"> Include short expiry stock</label>
+          <label class="sw"><input type="checkbox" id="ckExpired"> Include expired stock</label>
+        </div>
+      </div>
+      <div class="stamp" id="ckStamp"><span>Stock data not loaded yet…</span></div>
+      <div class="cards" id="ckCards"></div>
+      <div class="ph">
+        <div class="search grow"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="ckSearch" placeholder="Search code, name or division"></div>
+        <button id="ckReload">Reload stock</button>
+        <button id="ckExport" class="primary">Export to Excel</button>
+      </div>
+      <div class="tablewrap scrollbox">
+        <table class="wide">
+          <thead>
+            <tr class="g1">
+              <th class="c1" rowspan="2" style="text-align:left">Item Code</th><th class="cd" rowspan="2" style="text-align:left">Division</th><th class="c2" rowspan="2" style="text-align:left">Item Name</th>
+              <th colspan="4">Current stock</th><th colspan="3">Requirement</th><th colspan="3">Pending PO</th><th colspan="2">After PO</th>
+            </tr>
+            <tr class="g2">
+              <th class="num gs">Depot CBE</th><th class="num">Bangalore</th><th class="num">Mother Depot</th><th class="num tot">Total Stock</th>
+              <th class="num gs">Min. Req</th><th class="num">Shortfall</th><th class="num help" title="Total Stock / Min. Req">MQ in %</th>
+              <th class="num gs">PO pipeline qty</th><th>Estimated delivery date</th><th>Delivery remarks</th>
+              <th class="num tot gs help" title="Total Stock + PO pipeline qty">Estimated Stock</th><th class="num help" title="Estimated Stock / Min. Req">EQ in %</th>
+            </tr>
+          </thead>
+          <tbody id="ckBody"></tbody>
+        </table>
+        <div class="empty" id="ckEmpty" hidden></div>
+      </div>
+      <p class="note"><b>Total stock</b> = Depot CBE + Bangalore + Mother Depot. <b>Shortfall</b> = Min. Req − Total Stock (when below). <b>MQ in %</b> = Total Stock ÷ Min. Req. <b>PO pipeline qty</b> = pending quantity of open POs; delivery date and remarks come from the PO data. <b>Estimated Stock</b> = Total Stock + PO pipeline qty. <b>EQ in %</b> = Estimated Stock ÷ Min. Req. Rows with MQ at or below the highlight % are shown in red.</p>
+    </div>
+  </div>
+
+  <div id="tab-po" hidden>
+    <div class="panel">
+      <div class="ph"><div class="grow"><h2>Upload PO data</h2><p>Each upload is normally the latest PO report.</p></div></div>
+      <div class="drop" id="poDrop" tabindex="0">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>
+        <b>Drop an Excel or CSV file here, or click to choose</b>
+        <span>Columns: PO No, PO Date, Vendor Name, Item Code, Item Name, Order qty, Received_qty, Pending_qty, Delivery date as per PO, Delivery Remarks</span>
+        <input type="file" id="poFile" accept=".xlsx,.xls,.csv" hidden>
+      </div>
+      <div class="row" style="margin-top:10px"><button class="sm" id="poTplBtn">Download template</button></div>
+      <div id="poPreview" hidden style="margin-top:14px">
+        <div class="stats" id="poStats"></div>
+        <div class="tablewrap pv"><table><thead><tr><th>PO No</th><th>PO Date</th><th>Vendor Name</th><th>Item Code</th><th>Item Name</th><th class="num">Order Qty</th><th class="num">Received Qty</th><th class="num">Pending Qty</th><th>Delivery Date</th><th>Delivery Remarks</th></tr></thead><tbody id="poPvBody"></tbody></table></div>
+        <div style="margin-top:12px;max-width:620px">
+          <label class="opt"><input type="radio" name="pomode" value="replace" checked>
+            <span><b>Replace the whole PO list</b><small>Recommended: each upload is the latest PO report.</small></span></label>
+          <label class="opt"><input type="radio" name="pomode" value="append">
+            <span><b>Add to the existing rows</b><small>Keeps the current PO rows and adds the rows from this file.</small></span></label>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button class="primary" id="poImportBtn">Save to sheet</button>
+          <button id="poCancel">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="ph">
+        <h2 class="grow">Purchase orders <span id="poCount" class="cnt"></span></h2>
+        <div class="search" style="min-width:260px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="poSearch" placeholder="Search PO no, item or vendor"></div>
+        <button id="poClear" class="danger">Clear all</button>
+      </div>
+      <div class="tablewrap scrollbox">
+        <table style="min-width:1100px">
+          <thead><tr><th>PO No</th><th>PO Date</th><th>Vendor Name</th><th>Item Code</th><th>Item Name</th><th class="num">Order Qty</th><th class="num">Received Qty</th><th class="num">Pending Qty</th><th>Delivery Date</th><th>Delivery Remarks</th></tr></thead>
+          <tbody id="poBody"></tbody>
+        </table>
+        <div class="empty" id="poEmpty" hidden>No PO data yet. Upload a file above.</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-div" hidden>
+    <div class="panel">
+      <div class="ph"><div class="grow"><h2>Upload division mapping</h2><p>Map each item code to a division.</p></div></div>
+      <div class="drop" id="dvDrop" tabindex="0">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>
+        <b>Drop an Excel or CSV file here, or click to choose</b>
+        <span>Columns: Item Code, Division</span>
+        <input type="file" id="dvFile" accept=".xlsx,.xls,.csv" hidden>
+      </div>
+      <div class="row" style="margin-top:10px"><button class="sm" id="dvTplBtn" title="Lists your active items with their current division">Download template</button></div>
+      <div id="dvPreview" hidden style="margin-top:14px">
+        <div class="stats" id="dvStats"></div>
+        <div class="tablewrap pv"><table><thead><tr><th>Item Code</th><th>Division</th></tr></thead><tbody id="dvPvBody"></tbody></table></div>
+        <div style="margin-top:12px;max-width:620px">
+          <label class="opt"><input type="radio" name="dvmode" value="merge" checked>
+            <span><b>Update existing and add new mappings</b><small>Item codes not in the file keep their division.</small></span></label>
+          <label class="opt"><input type="radio" name="dvmode" value="replace">
+            <span><b>Replace the whole mapping</b><small>Removes all current mappings, then saves the file's rows.</small></span></label>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button class="primary" id="dvImportBtn">Save to sheet</button>
+          <button id="dvCancel">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="ph">
+        <h2 class="grow">Mapping <span id="dvCount" class="cnt"></span></h2>
+        <div class="search" style="min-width:260px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="dvSearch" placeholder="Search code, name or division"></div>
+        <button id="dvClear" class="danger">Clear all</button>
+      </div>
+      <div class="tablewrap scrollbox">
+        <table>
+          <thead><tr><th>Item Code</th><th>Division</th><th>Item Name</th></tr></thead>
+          <tbody id="dvBody"></tbody>
+        </table>
+        <div class="empty" id="dvEmpty" hidden></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="busy" id="busy"><div class="spin"></div>Working…</div>
+<div id="toast"></div>
+
+<script>
+(function(){
+  var items = [];          // [{code,name,min}]
+  var editingCode = null;  // code of row being edited, '' for new row
+  var pending = [];        // parsed import rows
+  var $ = function(id){return document.getElementById(id);};
+
+  /* ---------- server bridge ---------- */
+  var API_URL = 'https://script.google.com/macros/s/AKfycbydHbmyoR6DsMhHYCEm7UYOuv2Hl9JXd3Qc_QVRIsV9HoOs2V9nElfVcPwUChyto2IO/exec';
+
+  function call(fn){
+    var args = Array.prototype.slice.call(arguments,1);
+    // Inside the Apps Script page: use google.script.run
+    if(window.google && google.script && google.script.run){
+      return new Promise(function(resolve,reject){
+        google.script.run.withSuccessHandler(resolve).withFailureHandler(function(e){reject(new Error(e.message||e));})[fn].apply(null,args);
+      });
+    }
+    // Standalone file: talk to the web app over HTTP
+    var req = (fn==='getItems'||fn==='getPOs'||fn==='getDivisions')
+      ? fetch(API_URL+'?action='+fn+'&t='+Date.now())
+      : fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:fn,args:args})});
+    return req.then(function(r){return r.json();}).then(function(j){
+      if(!j.ok) throw new Error(j.error||'Request failed');
+      return j.data;
+    }).catch(function(e){
+      throw new Error(e.message==='Failed to fetch' ? 'Cannot reach the web app. Check the deployment access is set to "Anyone".' : e.message);
+    });
+  }
+  function busy(on){$('busy').classList.toggle('on',on);}
+  var tt;
+  function toast(msg,err){var t=$('toast');t.textContent=msg;t.className='show'+(err?' err':'');clearTimeout(tt);tt=setTimeout(function(){t.className='';},3200);}
+  function run(p,okMsg){busy(true);return p.then(function(r){if(okMsg)toast(okMsg);return r;}).catch(function(e){toast(e.message,true);throw e;}).finally(function(){busy(false);});}
+  function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+
+  /* ---------- load + render ---------- */
+  function load(){
+    return run(call('getItems')).then(function(r){items=r||[];editingCode=null;fillDivisions();render();renderDiv();if(!$('tab-check').hidden) renderCheck();}).catch(function(){});
+  }
+
+  function isWd(i){return i.status==='Withdrawn';}
+  function activeItems(){return items.filter(function(i){return !isWd(i);});}
+
+  function render(){
+    var q=$('search').value.trim().toLowerCase(), sf=$('stFilter').value;
+    var list=items.filter(function(i){
+      var show = sf==='all' || (sf==='withdrawn' ? isWd(i) : !isWd(i));
+      return show && (!q||[i.code,i.name,i.division||''].join(' ').toLowerCase().indexOf(q)>-1);
+    });
+    var nW=items.filter(isWd).length;
+    $('count').textContent='('+(items.length-nW)+' active'+(nW?', '+nW+' withdrawn':'')+')';
+    var html='';
+    if(editingCode===''){html+=editRow({code:'',name:'',min:''},true);}
+    list.forEach(function(i){
+      var c=esc(i.code), wd=isWd(i);
+      html += (editingCode!==null && editingCode===i.code) ? editRow(i,false) :
+        '<tr'+(wd?' class="wd"':'')+'><td>'+c+'</td><td>'+esc(i.division||'-')+'</td><td>'+esc(i.name)+(wd?'<span class="tag wdtag">Withdrawn</span>':'')+'</td><td class="num">'+i.min+'</td>'+
+        '<td class="act"><button class="sm" data-edit="'+c+'">Edit</button> '+
+        (wd ? '<button class="sm" data-restore="'+c+'">Restore</button> '
+            : '<button class="sm" data-wd="'+c+'">Withdraw</button> ')+
+        '<button class="sm danger" data-del="'+c+'">Delete</button></td></tr>';
+    });
+    $('body').innerHTML=html;
+    var em=$('empty');
+    em.hidden = !(list.length===0 && editingCode!=='');
+    em.textContent = items.length===0 ? 'No items yet. Import an Excel file or add an item.' : 'No items in this view.';
+    var f=document.querySelector('tr.editing input'); if(f) f.focus();
+  }
+
+  function editRow(i,isNew){
+    return '<tr class="editing"><td><input type="text" id="eCode" value="'+esc(i.code)+'" placeholder="Item Code"></td>'+
+      '<td title="Set in the Divisions tab">'+esc(i.division||'-')+'</td>'+
+      '<td><input type="text" id="eName" value="'+esc(i.name)+'" placeholder="Item Name"></td>'+
+      '<td class="num"><input type="number" id="eMin" min="0" step="any" value="'+esc(i.min)+'" placeholder="0"></td>'+
+      '<td class="act"><button class="sm primary" data-save="'+(isNew?'':esc(i.code))+'">Save</button> <button class="sm" data-cancel="1">Cancel</button></td></tr>';
+  }
+
+  $('body').addEventListener('click',function(e){
+    var b=e.target.closest('button'); if(!b) return;
+    if(b.hasAttribute('data-edit')){editingCode=b.getAttribute('data-edit');render();}
+    else if(b.hasAttribute('data-cancel')){editingCode=null;render();}
+    else if(b.hasAttribute('data-save')){saveRow(b.getAttribute('data-save'));}
+    else if(b.hasAttribute('data-wd')){
+      var w=b.getAttribute('data-wd');
+      if(!confirm('Mark "'+w+'" as withdrawn?\n\nIt will be removed from the Stock check and from the email report. You can restore it any time.')) return;
+      run(call('setWithdrawn',w,true),'Marked as withdrawn').then(load).catch(function(){});
+    }
+    else if(b.hasAttribute('data-restore')){
+      run(call('setWithdrawn',b.getAttribute('data-restore'),false),'Item restored').then(load).catch(function(){});
+    }
+    else if(b.hasAttribute('data-del')){
+      var c=b.getAttribute('data-del');
+      if(!confirm('Delete item "'+c+'"?')) return;
+      run(call('deleteItem',c),'Deleted').then(load).catch(function(){});
+    }
+  });
+  $('body').addEventListener('keydown',function(e){
+    if(!e.target.closest('tr.editing')) return;
+    if(e.key==='Enter'){var s=document.querySelector('tr.editing [data-save]');if(s)s.click();}
+    if(e.key==='Escape'){editingCode=null;render();}
+  });
+
+  function saveRow(orig){
+    var item={code:$('eCode').value.trim(),name:$('eName').value.trim(),min:$('eMin').value};
+    if(!item.code){toast('Item Code is required.',true);return;}
+    if(item.min===''||isNaN(Number(item.min))||Number(item.min)<0){toast('Min. Req must be a number, 0 or more.',true);return;}
+    item.min=Number(item.min);
+    var p = orig==='' ? call('addItem',item) : call('updateItem',orig,item);
+    run(p, orig===''?'Item added':'Item saved').then(load).then(loadDivs).catch(function(){});
+  }
+
+  $('addBtn').onclick=function(){editingCode='';$('search').value='';render();};
+  $('refreshBtn').onclick=function(){load();loadDivs();};
+  $('search').addEventListener('input',render);
+  $('stFilter').addEventListener('change',render);
+
+  /* ---------- Excel import ---------- */
+  var drop=$('drop'),file=$('file');
+  drop.onclick=function(){file.click();};
+  drop.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();file.click();}};
+  ['dragenter','dragover'].forEach(function(ev){drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.add('over');});});
+  ['dragleave','drop'].forEach(function(ev){drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.remove('over');});});
+  drop.addEventListener('drop',function(e){if(e.dataTransfer.files[0])readFile(e.dataTransfer.files[0]);});
+  file.onchange=function(){if(file.files[0])readFile(file.files[0]);};
+
+  function norm(s){return String(s==null?'':s).toLowerCase().replace(/[^a-z]/g,'');}
+
+  function readFile(f){
+    var r=new FileReader();
+    r.onload=function(e){
+      try{
+        var wb=XLSX.read(e.target.result,{type:'array'});
+        var ws=wb.Sheets[wb.SheetNames[0]];
+        var rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:true});
+        parse(rows);
+      }catch(err){toast('Could not read that file: '+err.message,true);}
+    };
+    r.readAsArrayBuffer(f);
+    file.value='';
+  }
+
+  function parse(rows){
+    // find header row in first 10 rows
+    var hi=-1,ci=0,ni=1,mi=2;
+    for(var r=0;r<Math.min(rows.length,10);r++){
+      var h=rows[r].map(norm),c=-1,n=-1,m=-1;
+      h.forEach(function(x,k){
+        if(x.indexOf('code')>-1&&c<0)c=k;
+        else if(x.indexOf('name')>-1&&n<0)n=k;
+        else if((x.indexOf('min')>-1||x.indexOf('req')>-1)&&m<0)m=k;
+      });
+      if(c>-1&&m>-1){hi=r;ci=c;ni=(n>-1?n:-1);mi=m;break;}
+    }
+    var start=hi+1; if(hi<0){start=0;}  // no header found: assume first 3 columns
+    var out=[];
+    for(var i=start;i<rows.length;i++){
+      var row=rows[i];
+      if(!row||row.every(function(v){return String(v).trim()==='';})) continue;
+      var code=String(row[ci]==null?'':row[ci]).trim();
+      var name=ni>-1?String(row[ni]==null?'':row[ni]).trim():'';
+      var minRaw=row[mi];
+      var min=Number(String(minRaw).replace(/,/g,''));
+      var err='';
+      if(!code) err='Missing code';
+      else if(String(minRaw).trim()===''||!isFinite(min)||min<0) err='Invalid Min. Req';
+      out.push({code:code,name:name,min:min,err:err});
+    }
+    pending=out;
+    showPreview();
+  }
+
+  function showPreview(){
+    var ok=pending.filter(function(r){return !r.err;}).length, bad=pending.length-ok;
+    var exist={};items.forEach(function(i){exist[i.code.toLowerCase()]=1;});
+    var seen={},upd=0,add=0;
+    pending.forEach(function(r){if(r.err)return;var k=r.code.toLowerCase();if(seen[k])return;seen[k]=1;exist[k]?upd++:add++;});
+    $('pvStats').innerHTML='<span class="chip">'+add+' new</span><span class="chip">'+upd+' to update</span>'+(bad?'<span class="chip warn">'+bad+' with errors (skipped)</span>':'');
+    $('pvBody').innerHTML=pending.map(function(r){
+      return '<tr class="'+(r.err?'bad':'')+'"><td>'+esc(r.code)+'</td><td>'+esc(r.name)+'</td><td class="num">'+(r.err?esc(r.err):r.min)+'</td></tr>';
+    }).join('');
+    $('preview').hidden=false;
+    $('importBtn').disabled=ok===0;
+    if(!pending.length) toast('No rows found in the file.',true);
+  }
+
+  $('cancelImport').onclick=function(){pending=[];$('preview').hidden=true;};
+
+  $('importBtn').onclick=function(){
+    var good=pending.filter(function(r){return !r.err;}).map(function(r){return {code:r.code,name:r.name,min:r.min};});
+    var replace=document.querySelector('input[name=mode]:checked').value==='replace';
+    if(replace && !confirm('This will delete all '+items.length+' current items and replace them with '+good.length+' from the file. Continue?')) return;
+    run(call('importItems',good,replace)).then(function(res){
+      toast('Imported: '+res.added+' added, '+res.updated+' updated');
+      pending=[];$('preview').hidden=true;load();
+    }).catch(function(){});
+  };
+
+  $('tplBtn').onclick=function(){
+    var ws=XLSX.utils.aoa_to_sheet([['Item Code','Item Name','Min. Req'],['A001','Sample item',10]]);
+    ws['!cols']=[{wch:14},{wch:30},{wch:10}];
+    var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Stock');
+    XLSX.writeFile(wb,'stock_requirement_template.xlsx');
+  };
+
+  /* ---------- Stock check ---------- */
+  var BATCH_URL = 'https://script.google.com/macros/s/AKfycbx4hqFN0DhMDm22q0_EkS_E4EAApVavgZz8FEZEdUV0Jg0uMVaUUg3S8FyL9vy3H5KM/exec';
+  var stockRows = null, ckResult = [];
+
+  function fmtDate(v){
+    if(v===''||v==null) return '';
+    var d = typeof v==='number' ? new Date(Math.round((v-25569)*86400*1000)) : new Date(v);
+    if(isNaN(d)) return '';
+    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  }
+  function num(v){return Number(String(v==null?'':v).replace(/,/g,''))||0;}
+  function inr(v){return v ? v.toLocaleString('en-IN') : '0';}
+
+  var stockFetchedAt=null;
+  var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+  function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+  function niceYmd(v){var p=String(v||'').split('-');return p.length===3?p[2]+'-'+MON[Number(p[1])-1]+'-'+p[0]:'';}
+
+  function loadStock(){
+    return run(fetch(BATCH_URL).then(function(r){return r.json();})).then(function(j){
+      stockRows = Array.isArray(j) ? j : (j && j.data) || [];
+      stockFetchedAt = new Date();
+      var dates = Array.from(new Set(stockRows.map(function(r){return fmtDate(r['Date']);}).filter(Boolean))).sort();
+      var today=ymd(new Date());
+      var d=$('ckDate');
+      if(dates.length){d.min=dates[0];d.max=dates[dates.length-1];d.value=dates.indexOf(today)>-1?today:dates[dates.length-1];}
+      renderCheck();
+    }).catch(function(e){
+      stockRows=null;
+      $('ckBody').innerHTML='';
+      $('ckStamp').className='stamp warn';$('ckStamp').innerHTML='<b>Stock data not loaded</b>';
+      $('ckEmpty').hidden=false;$('ckEmpty').textContent='Could not load stock data. Check your internet connection and try Reload stock.';
+    });
+  }
+
+  // Shows which stock date the figures are from
+  function renderStamp(){
+    var el=$('ckStamp'), d=$('ckDate').value, today=ymd(new Date());
+    var latest=$('ckDate').max||'';
+    var n=(stockRows||[]).filter(function(r){return !d||fmtDate(r['Date'])===d;}).length;
+    if(!d||!n){
+      el.className='stamp warn';
+      el.innerHTML='<b>No stock data for '+(d?niceYmd(d):'this date')+'</b><span>Pick another date. Latest available: '+(latest?niceYmd(latest):'none')+'</span>';
+      return;
+    }
+    var note = d===today ? "today's stock" : (d===latest ? "latest available - no stock data for today ("+niceYmd(today)+")" : 'selected date');
+    el.className='stamp'+(d===today?'':(d===latest?' warn':''));
+    el.innerHTML='<span>Stock as on</span><b>'+niceYmd(d)+'</b><span>'+note+'</span>'+
+      '<span style="margin-left:auto">'+n+' batch rows'+(stockFetchedAt?' · fetched '+String(stockFetchedAt.getHours()).padStart(2,'0')+':'+String(stockFetchedAt.getMinutes()).padStart(2,'0'):'')+'</span>';
+  }
+
+  function computeCheck(){
+    var d=$('ckDate').value, inShort=$('ckShort').checked, inExp=$('ckExpired').checked;
+    var agg={};
+    (stockRows||[]).forEach(function(r){
+      if(d && fmtDate(r['Date'])!==d) return;
+      var et=String(r['Expiry Type']||'').trim();
+      var k=String(r['Item Code']==null?'':r['Item Code']).trim().toLowerCase();
+      if(!k) return;
+      if(et==='Expired' && !inExp) return;
+      if(et==='Short' && !inShort) return;
+      var a=agg[k]||(agg[k]={cbe:0,blr:0,ho:0});
+      a.cbe+=num(r['Palepu']); a.blr+=num(r['Bangalore']); a.ho+=num(r['Coimbatore']);
+    });
+    var th=Number($('ckPct').value); if(isNaN(th)||th<0) th=15;
+
+    // PO pipeline: pending qty of open POs, with date / remarks lines
+    var po={};
+    pos.forEach(function(p){
+      if(!(p.pendingQty>0)) return;                       // fully received rows are ignored
+      var k=p.code.toLowerCase();
+      var o=po[k]||(po[k]={qty:0,rows:[]});
+      o.qty+=p.pendingQty;
+      o.rows.push({date:p.deliveryDate,remarks:p.remarks,qty:p.pendingQty});
+    });
+
+    return activeItems().map(function(i){
+      var k=i.code.toLowerCase();
+      var a=agg[k]||{cbe:0,blr:0,ho:0}, o=po[k]||{qty:0,rows:[]};
+      var total=a.cbe+a.blr+a.ho, diff=total-i.min;
+      var pct = i.min>0 ? total/i.min*100 : null;           // MQ  = Total Stock / Min. Req
+      var est = total+o.qty;                                // Estimated Stock = Total Stock + PO pipeline
+      var eq  = i.min>0 ? est/i.min*100 : null;             // EQ  = Estimated Stock / Min. Req
+      return {code:i.code,division:i.division||'',name:i.name,cbe:a.cbe,blr:a.blr,ho:a.ho,total:total,min:i.min,diff:diff,
+              shortfall:Math.max(0,i.min-total),pct:pct,crit:pct!==null&&pct<=th,
+              poQty:o.qty,poRows:poSorted(o.rows),est:est,eq:eq,eqBelow:est<i.min,eqCrit:eq!==null&&eq<=th,
+              status: diff<0?'below':(diff>0?'above':'equal')};
+    }).sort(function(a,b){
+      var pa=a.pct===null?Infinity:a.pct, pb=b.pct===null?Infinity:b.pct;
+      return pa-pb || a.diff-b.diff;
+    });
+  }
+
+  // earliest delivery date first; dates are dd-Mmm-yyyy text from the PO data
+  function dateVal(t){
+    var m=/^(\d{1,2})-([A-Za-z]{3})-(\d{4})$/.exec(String(t||'').trim());
+    if(!m) return Infinity;
+    var mi=MON.findIndex(function(x){return x.toLowerCase()===m[2].toLowerCase();});
+    return mi<0?Infinity:new Date(Number(m[3]),mi,Number(m[1])).getTime();
+  }
+  function poSorted(rows){return rows.slice().sort(function(a,b){return dateVal(a.date)-dateVal(b.date);});}
+  // one line per open PO row; quantity is shown next to the date only when there is more than one row
+  function dateLines(r){return r.poRows.map(function(x){return (x.date||'-')+(r.poRows.length>1?' ('+inr(x.qty)+')':'');});}
+  function remarkLines(r){return r.poRows.map(function(x){return x.remarks||'-';});}
+
+  function pctText(v){return v===null?'-':(Math.round(v*10)/10)+'%';}
+  // percentage with a small progress bar; level = ok | low (below min) | crit (at/below highlight %)
+  function pctCell(v,level){
+    if(v===null) return '-';
+    return '<div class="mq '+level+'"><span class="mqv">'+pctText(v)+'</span><i class="bar"><u style="width:'+Math.max(0,Math.min(100,v))+'%"></u></i></div>';
+  }
+
+  function renderCheck(){
+    if(!stockRows){return;}
+    renderStamp();
+    var dv=$('ckDiv').value;
+    ckResult=computeCheck().filter(function(r){return !dv || (dv===NO_DIV ? !r.division : r.division===dv);});
+    var below=ckResult.filter(function(r){return r.status==='below';}),
+        above=ckResult.filter(function(r){return r.status==='above';}),
+        equal=ckResult.filter(function(r){return r.status==='equal';}),
+        crit=ckResult.filter(function(r){return r.crit;}),
+        eqcrit=ckResult.filter(function(r){return r.eqCrit;}),
+        eqb=ckResult.filter(function(r){return r.eqBelow;});
+    var thv=Number($('ckPct').value); if(isNaN(thv)||thv<0) thv=15;
+    var short=below.reduce(function(s,r){return s+r.shortfall;},0);
+    $('ckCards').innerHTML=
+      '<div class="card"><small>Items tracked</small><b>'+ckResult.length+'</b></div>'+
+      '<div class="card crit"><small>MQ at or below '+thv+'%</small><b>'+crit.length+'</b></div>'+
+      '<div class="card crit"><small>EQ at or below '+thv+'% (after PO)</small><b>'+eqcrit.length+'</b></div>'+
+      '<div class="card below"><small>Below min. req</small><b>'+below.length+'</b></div>'+
+      '<div class="card below"><small>Still below after PO</small><b>'+eqb.length+'</b></div>'+
+      '<div class="card"><small>Equal to min. req</small><b>'+equal.length+'</b></div>'+
+      '<div class="card above"><small>Above min. req</small><b>'+above.length+'</b></div>'+
+      '<div class="card below"><small>Total shortfall (units)</small><b>'+inr(short)+'</b></div>';
+
+    var list=filteredCheck();
+    $('ckBody').innerHTML=list.map(function(r){
+      return '<tr'+(r.crit?' class="crit"':'')+'><td class="c1">'+esc(r.code)+'</td><td class="cd">'+esc(r.division||'-')+'</td><td class="c2">'+esc(r.name)+'</td>'+
+        '<td class="num gs">'+inr(r.cbe)+'</td><td class="num">'+inr(r.blr)+'</td><td class="num">'+inr(r.ho)+'</td>'+
+        '<td class="num tot">'+inr(r.total)+'</td><td class="num gs">'+inr(r.min)+'</td>'+
+        '<td class="num'+(r.shortfall?' neg':'')+'">'+(r.shortfall?inr(r.shortfall):'-')+'</td>'+
+        '<td class="num pct">'+pctCell(r.pct, r.crit?'crit':(r.status==='below'?'low':'ok'))+'</td>'+
+        '<td class="num gs">'+(r.poQty?inr(r.poQty):'-')+'</td>'+
+        '<td class="wrap">'+(r.poRows.length?dateLines(r).map(esc).join('<br>'):'-')+'</td>'+
+        '<td class="wrap">'+(r.poRows.length?remarkLines(r).map(esc).join('<br>'):'-')+'</td>'+
+        '<td class="num tot gs">'+inr(r.est)+'</td>'+
+        '<td class="num pct">'+pctCell(r.eq, r.eqCrit?'crit':(r.eqBelow?'low':'ok'))+'</td></tr>';
+    }).join('');
+    var em=$('ckEmpty');
+    if(!activeItems().length){em.hidden=false;em.textContent='No active items yet. Add them in the Min. requirement tab.';}
+    else if(!list.length){em.hidden=false;em.textContent='No items match the current filter.';}
+    else em.hidden=true;
+  }
+
+  function filteredCheck(){
+    var st=$('ckStatus').value, q=$('ckSearch').value.trim().toLowerCase();
+    return ckResult.filter(function(r){
+      var okSt = !st || (st==='critical'?r.crit : st==='eqcritical'?r.eqCrit : st==='eqbelow'?r.eqBelow : r.status===st);
+      return okSt && (!q||[r.code,r.name,r.division].join(' ').toLowerCase().indexOf(q)>-1);
+    });
+  }
+
+  ['ckDate','ckShort','ckExpired','ckStatus','ckDiv'].forEach(function(id){$(id).addEventListener('change',renderCheck);});
+  $('ckSearch').addEventListener('input',renderCheck);
+  $('ckPct').addEventListener('input',renderCheck);
+  $('ckReload').onclick=loadStock;
+
+  $('ckExport').onclick=function(){
+    if(!ckResult.length){toast('Nothing to export.',true);return;}
+    var rows=filteredCheck().map(function(r){
+      return {'Item Code':r.code,'Division':r.division,'Item Name':r.name,'Depot CBE':r.cbe,'Bangalore':r.blr,'Mother Depot':r.ho,
+        'Total Stock':r.total,'Min. Req':r.min,'Shortfall':r.shortfall,
+        'MQ in %':r.pct===null?'':Math.round(r.pct*10)/10,
+        'PO pipeline qty':r.poQty,'Estimated delivery date':dateLines(r).join('; '),'Delivery remarks':remarkLines(r).join('; '),
+        'Estimated Stock':r.est,'EQ in %':r.eq===null?'':Math.round(r.eq*10)/10};
+    });
+    var ws=XLSX.utils.json_to_sheet(rows);
+    ws['!cols']=[{wch:14},{wch:16},{wch:34},{wch:11},{wch:11},{wch:13},{wch:12},{wch:10},{wch:10},{wch:9},{wch:14},{wch:24},{wch:34},{wch:15},{wch:9}];
+    var info=XLSX.utils.aoa_to_sheet([
+      ['Stock date',niceYmd($('ckDate').value)],
+      ['Division',$('ckDiv').value===NO_DIV?'Not mapped':($('ckDiv').value||'All divisions')],
+      ['Fetched at',stockFetchedAt?stockFetchedAt.toLocaleString():''],
+      ['Total stock','Depot CBE + Bangalore + Mother Depot'],
+      ['Short expiry stock counted',$('ckShort').checked?'Yes':'No'],
+      ['Expired stock counted',$('ckExpired').checked?'Yes':'No'],
+      ['MQ in %','Total Stock / Min. Req'],
+      ['Estimated Stock','Total Stock + PO pipeline qty'],
+      ['EQ in %','Estimated Stock / Min. Req']]);
+    info['!cols']=[{wch:26},{wch:40}];
+    var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Stock check');XLSX.utils.book_append_sheet(wb,info,'Info');
+    XLSX.writeFile(wb,'stock_vs_min_req_'+($('ckDate').value||'all')+'.xlsx');
+  };
+
+  /* ---------- Tabs ---------- */
+  document.querySelector('.tabs').addEventListener('click',function(e){
+    var b=e.target.closest('button'); if(!b) return;
+    var tab=b.getAttribute('data-tab');
+    document.querySelectorAll('.tabs button').forEach(function(x){x.classList.toggle('on',x===b);});
+    ['manage','check','po','div'].forEach(function(t){$('tab-'+t).hidden = tab!==t;});
+    if(tab==='check'){ stockRows ? renderCheck() : loadStock(); }
+  });
+
+  /* ---------- Purchase orders ---------- */
+  var pos=[], poPending=[];
+  function xlDate(d){d=new Date(d.getTime()+12*3600*1000);return String(d.getDate()).padStart(2,'0')+'-'+MON[d.getMonth()]+'-'+d.getFullYear();}
+  function cellText(v){
+    if(v==null) return '';
+    if(Object.prototype.toString.call(v)==='[object Date]') return isNaN(v)?'':xlDate(v);
+    return String(v).trim();
+  }
+  function cellNum(v){var t=cellText(v).replace(/,/g,'');return t===''?null:Number(t);}
+
+  function loadPOs(){
+    return run(call('getPOs')).then(function(r){
+      pos=r||[]; renderPO();
+      if(!$('tab-check').hidden) renderCheck();
+    }).catch(function(){});
+  }
+
+  function renderPO(){
+    var q=$('poSearch').value.trim().toLowerCase();
+    var list=pos.filter(function(p){
+      return !q||[p.poNo,p.code,p.name,p.vendor].join(' ').toLowerCase().indexOf(q)>-1;
+    }).sort(function(a,b){return a.poNo.localeCompare(b.poNo,undefined,{numeric:true})||a.code.localeCompare(b.code);});
+    var pend=pos.reduce(function(s,p){return s+p.pendingQty;},0);
+    $('poCount').textContent='('+pos.length+' rows, pending qty '+inr(pend)+')';
+    $('poBody').innerHTML=list.map(function(p){
+      return '<tr><td>'+esc(p.poNo)+'</td><td>'+esc(p.poDate)+'</td><td class="wrap">'+esc(p.vendor)+'</td><td>'+esc(p.code)+'</td><td class="wrap">'+esc(p.name)+'</td>'+
+        '<td class="num">'+inr(p.orderQty)+'</td><td class="num">'+inr(p.receivedQty)+'</td><td class="num"><b>'+inr(p.pendingQty)+'</b></td>'+
+        '<td>'+esc(p.deliveryDate)+'</td><td class="wrap">'+esc(p.remarks)+'</td></tr>';
+    }).join('');
+    $('poEmpty').hidden = list.length>0;
+    $('poEmpty').textContent = pos.length ? 'No rows match your search.' : 'No PO data yet. Upload a file above.';
+  }
+  $('poSearch').addEventListener('input',renderPO);
+
+  var poDrop=$('poDrop'),poFile=$('poFile');
+  poDrop.onclick=function(){poFile.click();};
+  poDrop.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();poFile.click();}};
+  ['dragenter','dragover'].forEach(function(ev){poDrop.addEventListener(ev,function(e){e.preventDefault();poDrop.classList.add('over');});});
+  ['dragleave','drop'].forEach(function(ev){poDrop.addEventListener(ev,function(e){e.preventDefault();poDrop.classList.remove('over');});});
+  poDrop.addEventListener('drop',function(e){if(e.dataTransfer.files[0])readPO(e.dataTransfer.files[0]);});
+  poFile.onchange=function(){if(poFile.files[0])readPO(poFile.files[0]);};
+
+  function readPO(f){
+    var r=new FileReader();
+    r.onload=function(e){
+      try{
+        var wb=XLSX.read(e.target.result,{type:'array',cellDates:true});
+        var ws=wb.Sheets[wb.SheetNames[0]];
+        parsePO(XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:true}));
+      }catch(err){toast('Could not read that file: '+err.message,true);}
+    };
+    r.readAsArrayBuffer(f);
+    poFile.value='';
+  }
+
+  // Column positions by header name; falls back to the standard order when no header row is found
+  function poCols(headers){
+    var m={poNo:-1,poDate:-1,vendor:-1,code:-1,name:-1,order:-1,rec:-1,pend:-1,deliv:-1,rem:-1};
+    headers.map(norm).forEach(function(x,k){
+      if(!x) return;
+      if(x.indexOf('remark')>-1){ if(m.rem<0) m.rem=k; }
+      else if(x.indexOf('vendor')>-1||x.indexOf('supplier')>-1){ if(m.vendor<0) m.vendor=k; }
+      else if(x.indexOf('itemcode')>-1||x==='code'){ if(m.code<0) m.code=k; }
+      else if(x.indexOf('itemname')>-1||x.indexOf('description')>-1){ if(m.name<0) m.name=k; }
+      else if(x.indexOf('podate')===0||x.indexOf('orderdate')===0){ if(m.poDate<0) m.poDate=k; }
+      else if(x.indexOf('pono')===0||x.indexOf('ponumber')===0||x.indexOf('orderno')===0){ if(m.poNo<0) m.poNo=k; }
+      else if(x.indexOf('receiv')>-1){ if(m.rec<0) m.rec=k; }
+      else if(x.indexOf('pending')>-1||x.indexOf('balance')>-1){ if(m.pend<0) m.pend=k; }
+      else if(x.indexOf('order')>-1&&(x.indexOf('qty')>-1||x.indexOf('quantity')>-1)){ if(m.order<0) m.order=k; }
+      else if(x.indexOf('deliv')>-1){ if(m.deliv<0) m.deliv=k; }
+    });
+    return m;
+  }
+
+  function parsePO(rows){
+    var hi=-1,m=null;
+    for(var r=0;r<Math.min(rows.length,10);r++){
+      var t=poCols(rows[r]);
+      if(t.code>-1&&t.pend>-1){hi=r;m=t;break;}
+    }
+    if(hi<0){ m={poNo:0,poDate:1,vendor:2,code:3,name:4,order:5,rec:6,pend:7,deliv:8,rem:9};
+      toast('Header row not found - reading columns in the standard order.',true); }
+    var g=function(row,k){return k>-1?row[k]:'';};
+    var out=[];
+    for(var i=hi+1;i<rows.length;i++){
+      var row=rows[i];
+      if(!row||row.every(function(x){return cellText(x)==='';})) continue;
+      var code=cellText(g(row,m.code)), ord=cellNum(g(row,m.order)), rec=cellNum(g(row,m.rec)), pen=cellNum(g(row,m.pend)), err='';
+      // only the Pending_qty column is used - Order qty and Received_qty are kept for reference, never calculated
+      if(!code) err='Missing item code';
+      else if(pen===null) err='Pending qty missing';
+      else if(!isFinite(pen)||pen<0) err='Invalid pending qty';
+      out.push({poNo:cellText(g(row,m.poNo)),poDate:cellText(g(row,m.poDate)),vendor:cellText(g(row,m.vendor)),
+        code:code,name:cellText(g(row,m.name)),orderQty:ord||0,receivedQty:rec||0,pendingQty:pen===null?0:pen,
+        deliveryDate:cellText(g(row,m.deliv)),remarks:cellText(g(row,m.rem)),err:err});
+    }
+    poPending=out; showPOPreview();
+  }
+
+  function showPOPreview(){
+    var good=poPending.filter(function(r){return !r.err;}), bad=poPending.length-good.length;
+    var known={}; items.forEach(function(i){known[i.code.toLowerCase()]=1;});
+    var unk={}; good.forEach(function(r){if(!known[r.code.toLowerCase()])unk[r.code.toLowerCase()]=1;});
+    var nUnk=Object.keys(unk).length;
+    var pend=good.reduce(function(s,r){return s+r.pendingQty;},0);
+    var done=good.filter(function(r){return r.pendingQty===0;}).length;
+    $('poStats').innerHTML='<span class="chip">'+good.length+' rows</span><span class="chip">Pending qty '+inr(pend)+'</span>'+
+      (done?'<span class="chip">'+done+' fully received</span>':'')+
+      (nUnk?'<span class="chip warn">'+nUnk+' item code'+(nUnk>1?'s':'')+' not in requirement list</span>':'')+
+      (bad?'<span class="chip warn">'+bad+' with errors (skipped)</span>':'');
+    $('poPvBody').innerHTML=poPending.map(function(r){
+      return '<tr class="'+(r.err?'bad':'')+'"><td>'+esc(r.poNo)+'</td><td>'+esc(r.poDate)+'</td><td>'+esc(r.vendor)+'</td><td>'+esc(r.code)+'</td><td>'+esc(r.name)+'</td>'+
+        '<td class="num">'+r.orderQty+'</td><td class="num">'+r.receivedQty+'</td><td class="num">'+(r.err?esc(r.err):r.pendingQty)+'</td>'+
+        '<td>'+esc(r.deliveryDate)+'</td><td>'+esc(r.remarks)+'</td></tr>';
+    }).join('');
+    $('poPreview').hidden=false;
+    $('poImportBtn').disabled=good.length===0;
+    if(!poPending.length) toast('No rows found in the file.',true);
+  }
+
+  $('poCancel').onclick=function(){poPending=[];$('poPreview').hidden=true;};
+  $('poImportBtn').onclick=function(){
+    var good=poPending.filter(function(r){return !r.err;}).map(function(r){var o={};for(var k in r){if(k!=='err')o[k]=r[k];}return o;});
+    var replace=document.querySelector('input[name=pomode]:checked').value==='replace';
+    if(replace && pos.length && !confirm('This replaces the '+pos.length+' existing PO rows with '+good.length+' rows from the file. Continue?')) return;
+    run(call('importPOs',good,replace)).then(function(res){
+      toast('Saved '+res.added+' PO rows');
+      poPending=[];$('poPreview').hidden=true;loadPOs();
+    }).catch(function(){});
+  };
+  $('poClear').onclick=function(){
+    if(!pos.length){toast('There is no PO data to clear.',true);return;}
+    if(!confirm('Delete all '+pos.length+' PO rows?')) return;
+    run(call('clearPOs'),'PO list cleared').then(loadPOs).catch(function(){});
+  };
+  $('poTplBtn').onclick=function(){
+    var ws=XLSX.utils.aoa_to_sheet([
+      ['PO No','PO Date','Vendor Name','Item Code','Item Name','Order qty','Received_qty','Pending_qty','Delivery date as per PO','Delivery Remarks'],
+      ['PO-1001','01-Dec-2026','Sample Vendor','A001','Sample item',100,40,60,'15-Jan-2027','Part shipment']]);
+    ws['!cols']=[{wch:12},{wch:13},{wch:22},{wch:12},{wch:26},{wch:10},{wch:12},{wch:12},{wch:22},{wch:24}];
+    var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'PO');
+    XLSX.writeFile(wb,'po_template.xlsx');
+  };
+
+  /* ---------- Division mapping ---------- */
+  var divs=[], dvPending=[];
+  var NO_DIV='__none__';
+
+  function fillDivisions(){
+    var sel=$('ckDiv'), cur=sel.value, seen={}, none=false;
+    activeItems().forEach(function(i){ if(i.division) seen[i.division]=1; else none=true; });
+    var names=Object.keys(seen).sort();
+    sel.innerHTML='<option value="">All divisions</option>'+
+      names.map(function(d){return '<option value="'+esc(d)+'">'+esc(d)+'</option>';}).join('')+
+      (none?'<option value="'+NO_DIV+'">Not mapped</option>':'');
+    sel.value=cur; if(sel.selectedIndex<0) sel.value='';
+  }
+
+  function itemByCode(){var m={}; items.forEach(function(i){m[i.code.toLowerCase()]=i;}); return m;}
+
+  function loadDivs(){
+    return run(call('getDivisions')).then(function(r){divs=r||[]; renderDiv();}).catch(function(){});
+  }
+
+  function renderDiv(){
+    var q=$('dvSearch').value.trim().toLowerCase(), byCode=itemByCode(), mapped={};
+    divs.forEach(function(d){mapped[d.code.toLowerCase()]=1;});
+    var list=divs.map(function(d){var i=byCode[d.code.toLowerCase()];return {code:d.code,division:d.division,name:i?i.name:'',known:!!i};})
+      .filter(function(d){return !q||[d.code,d.division,d.name].join(' ').toLowerCase().indexOf(q)>-1;})
+      .sort(function(a,b){return a.division.localeCompare(b.division)||a.code.localeCompare(b.code,undefined,{numeric:true});});
+    var un=activeItems().filter(function(i){return !mapped[i.code.toLowerCase()];}).length;
+    $('dvCount').textContent='('+divs.length+' mapped'+(un?', '+un+' active item'+(un>1?'s':'')+' not mapped':'')+')';
+    $('dvBody').innerHTML=list.map(function(d){
+      return '<tr><td>'+esc(d.code)+'</td><td>'+esc(d.division)+'</td><td>'+(d.known?esc(d.name):'<span class="tag wdtag" style="margin:0">Not in item list</span>')+'</td></tr>';
+    }).join('');
+    $('dvEmpty').hidden=list.length>0;
+    $('dvEmpty').textContent=divs.length?'No rows match your search.':'No mapping yet. Upload a file above.';
+  }
+  $('dvSearch').addEventListener('input',renderDiv);
+
+  var dvDrop=$('dvDrop'),dvFile=$('dvFile');
+  dvDrop.onclick=function(){dvFile.click();};
+  dvDrop.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();dvFile.click();}};
+  ['dragenter','dragover'].forEach(function(ev){dvDrop.addEventListener(ev,function(e){e.preventDefault();dvDrop.classList.add('over');});});
+  ['dragleave','drop'].forEach(function(ev){dvDrop.addEventListener(ev,function(e){e.preventDefault();dvDrop.classList.remove('over');});});
+  dvDrop.addEventListener('drop',function(e){if(e.dataTransfer.files[0])readDiv(e.dataTransfer.files[0]);});
+  dvFile.onchange=function(){if(dvFile.files[0])readDiv(dvFile.files[0]);};
+
+  function readDiv(f){
+    var r=new FileReader();
+    r.onload=function(e){
+      try{
+        var wb=XLSX.read(e.target.result,{type:'array'});
+        var ws=wb.Sheets[wb.SheetNames[0]];
+        parseDiv(XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:true}));
+      }catch(err){toast('Could not read that file: '+err.message,true);}
+    };
+    r.readAsArrayBuffer(f);
+    dvFile.value='';
+  }
+
+  function parseDiv(rows){
+    var hi=-1,ci=0,di=1;
+    for(var r=0;r<Math.min(rows.length,10);r++){
+      var h=rows[r].map(norm), c=-1, d=-1;
+      h.forEach(function(x,k){
+        if(x.indexOf('division')>-1){ if(d<0) d=k; }
+        else if(x.indexOf('code')>-1){ if(c<0) c=k; }
+      });
+      if(c>-1&&d>-1){hi=r;ci=c;di=d;break;}
+    }
+    if(hi<0) toast('Header row not found - reading Item Code, Division from the first two columns.',true);
+    var out=[];
+    for(var i=hi+1;i<rows.length;i++){
+      var row=rows[i];
+      if(!row||row.every(function(x){return cellText(x)==='';})) continue;
+      var code=cellText(row[ci]), division=cellText(row[di]);
+      out.push({code:code,division:division,err:!code?'Missing item code':(!division?'No division':'')});
+    }
+    dvPending=out; showDivPreview();
+  }
+
+  function showDivPreview(){
+    var good=dvPending.filter(function(r){return !r.err;}), bad=dvPending.length-good.length;
+    var byCode=itemByCode(), had={}, seen={}, add=0, upd=0, unk=0, dup=0;
+    divs.forEach(function(d){had[d.code.toLowerCase()]=1;});
+    good.forEach(function(r){
+      var k=r.code.toLowerCase();
+      if(seen[k]){dup++;return;}
+      seen[k]=1; had[k]?upd++:add++; if(!byCode[k]) unk++;
+    });
+    $('dvStats').innerHTML='<span class="chip">'+add+' new</span><span class="chip">'+upd+' to update</span>'+
+      (dup?'<span class="chip warn">'+dup+' repeated code'+(dup>1?'s':'')+' (last row wins)</span>':'')+
+      (unk?'<span class="chip warn">'+unk+' not in requirement list</span>':'')+
+      (bad?'<span class="chip warn">'+bad+' skipped</span>':'');
+    $('dvPvBody').innerHTML=dvPending.map(function(r){
+      return '<tr class="'+(r.err?'bad':'')+'"><td>'+esc(r.code)+'</td><td>'+esc(r.err||r.division)+'</td></tr>';
+    }).join('');
+    $('dvPreview').hidden=false;
+    $('dvImportBtn').disabled=good.length===0;
+    if(!dvPending.length) toast('No rows found in the file.',true);
+  }
+
+  $('dvCancel').onclick=function(){dvPending=[];$('dvPreview').hidden=true;};
+  $('dvImportBtn').onclick=function(){
+    var good=dvPending.filter(function(r){return !r.err;}).map(function(r){return {code:r.code,division:r.division};});
+    var replace=document.querySelector('input[name=dvmode]:checked').value==='replace';
+    if(replace && divs.length && !confirm('This replaces all '+divs.length+' current mappings with the file. Continue?')) return;
+    run(call('importDivisions',good,replace)).then(function(res){
+      toast('Saved: '+res.added+' added, '+res.updated+' updated');
+      dvPending=[];$('dvPreview').hidden=true;loadDivs();load();
+    }).catch(function(){});
+  };
+  $('dvClear').onclick=function(){
+    if(!divs.length){toast('There is no mapping to clear.',true);return;}
+    if(!confirm('Delete all '+divs.length+' division mappings?')) return;
+    run(call('clearDivisions'),'Mapping cleared').then(function(){loadDivs();load();}).catch(function(){});
+  };
+  $('dvTplBtn').onclick=function(){
+    var data=activeItems().map(function(i){return [i.code,i.division||''];});
+    if(!data.length) data=[['A001','Sample division']];
+    var ws=XLSX.utils.aoa_to_sheet([['Item Code','Division']].concat(data));
+    ws['!cols']=[{wch:16},{wch:22}];
+    var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Division mapping');
+    XLSX.writeFile(wb,'division_mapping_template.xlsx');
+  };
+
+  load();
+  loadPOs();
+  loadDivs();
+})();
+</script>
+</body>
+</html>
